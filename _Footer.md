@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="crogue.png" alt="Crogue Banner" width="240" height="126">
+  <img src="crogue.png" alt="Crogue Banner">
 </div>
 
 You hate something about CROGUE? Fix yourself! I accept PRs.
