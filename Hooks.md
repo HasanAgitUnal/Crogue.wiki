@@ -51,51 +51,66 @@ The game logic can be shown with this simple tree:
 
 Or with this visualized graph:
 ```mermaid
-flowchart TD
-    A[Oyun başlar, CLI, menü, pluginler] --> B[start]
-    B --> C{CLI'da save var mı?}
-    C -- Evet --> D[s_load] --> H[game_start]
-    C -- Hayır --> E{--skip-menu?}
-    E -- Evet --> H
-    E -- Hayır --> F{Plugin reload?}
-    F -- Evet --> G[reload] --> I{Continue'dan save?}
-    F -- Hayır --> I
-    I -- Evet --> J[s_load] --> H
-    I -- Hayır --> K[Yeni oyun]
-    K --> L[level_gen]
-    L --> M[draw]
-    M --> H
+flowchart TB
+    subgraph S1["🚀 Startup"]
+        direction LR
+        A[Start] --> B[start]
+        B --> C{Save via CLI?}
+        C -- Y --> D[s_load] --> H
+        C -- N --> E{--skip-menu?}
+        E -- Y --> H
+        E -- N --> F{Reload?}
+        F -- Y --> G[reload] --> I
+        F -- N --> I{Continue save?}
+        I -- Y --> J[s_load] --> H
+        I -- N --> K[New game]
+        K --> L[level_gen] --> M[draw] --> H
+    end
 
-    H --> N[before_refresh]
-    N --> O[UI refresh]
-    O --> P[after_refresh]
-    P --> Q[key]
-    Q --> R{Çıkış?}
-    R -- Evet --> S[game_quit] --> U[game_end]
-    R -- Hayır --> T{Slot seçildi?}
-    T -- Evet --> T1[slot]
-    T1 --> T2{Hook iptal etti?}
-    T2 -- Evet --> N
-    T2 -- Hayır --> T3{Item eklendi?}
-    T3 -- Evet --> N
-    T3 -- Hayır --> CE[card_event]
-    CE --> CE1{İptal?}
-    CE1 -- Hayır --> HP[hp_change] --> N
-    CE1 -- Evet --> N
-    T -- Hayır --> I1{Item kullanıldı?}
-    I1 -- Evet --> I2[item] --> CE
-    I1 -- Hayır --> CE2{Card event tetiklendi?}
-    CE2 -- Evet --> CE
-    CE2 -- Hayır --> L1{Seviye tamam?}
-    L1 -- Evet --> LU[level_up]
-    LU --> L2{Tüm seviyeler?}
-    L2 -- Evet --> EN[ending] --> U
-    L2 -- Hayır --> SV{Kaydedildi?}
-    SV -- Evet --> SS[s_save] --> N
-    SV -- Hayır --> N
-    L1 -- Hayır --> D1{Öldü?}
-    D1 -- Evet --> DI[die] --> U
-    D1 -- Hayır --> N
+    subgraph S2["🔁 Loop"]
+        direction LR
+        H[game_start] --> N[before_refresh]
+        N --> O[UI refresh]
+        O --> P[after_refresh]
+        P --> Q[key]
+        Q --> R{Quit?}
+        R -- Y --> S[game_quit] --> U
+        R -- N --> T{Slot?}
+        T -- Y --> T1[slot]
+        T1 --> T2{Canceled?}
+        T2 -- Y --> N
+        T2 -- N --> T3{Item added?}
+        T3 -- Y --> N
+        T3 -- N --> CE
+    end
+
+    subgraph S3["🎴 Actions"]
+        direction LR
+        T -- N --> I1{Item used?}
+        I1 -- Y --> I2[item] --> CE
+        I1 -- N --> CE2{Card event?}
+        CE2 -- Y --> CE
+        CE2 -- N --> L1
+        CE[card_event] --> CE1{Canceled?}
+        CE1 -- N --> HP[hp_change] --> N
+        CE1 -- Y --> N
+    end
+
+    subgraph S4["🏁 Level End"]
+        direction LR
+        L1{Level done?}
+        L1 -- Y --> LU[level_up]
+        LU --> L2{All levels?}
+        L2 -- Y --> EN[ending] --> U
+        L2 -- N --> SV{Saved?}
+        SV -- Y --> SS[s_save] --> N
+        SV -- N --> N
+        L1 -- N --> D1{Died?}
+        D1 -- Y --> DI[die] --> U
+        D1 -- N --> N
+    end
+
+    U[game_end]
 ```
 
 ### No return and no argument events
