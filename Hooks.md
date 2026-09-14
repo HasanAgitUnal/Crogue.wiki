@@ -11,6 +11,93 @@ end)
 
 ## Events
 
+The game logic can be shown with this simple tree:
+
+1. game starts and parses cli arguments, main menu starts and loads plugins
+2. run hook: **`start`**
+3. if a save file given with from cli arguments: 
+    1. load save, run hook: **`s_load`**
+    2. jump to 8
+4. if --skip-menu flag given:
+    1. jump to 8
+5. if plugins reloaded, run hook: **`reload`**
+6. if a save loaded from "Continue" menu:
+    1. load save, run hook: **`s_load`**
+    2. jump to 8
+7. player creates a new game
+    1. levels generetad, run hook: **`level_gen`** .
+    2. cards generated, run hook: **`draw`**
+8. game starts: **`game_start`**
+9. game loop starts:
+    * run hook: **`before_refresh`**
+    * refresh ui completely
+    * run hook: **`after_refresh`**
+    * get a key, run hook **`key`**
+    * if user quits from game, run hook: **`game_quit`**. exit from loop
+    * if player picks a slot
+        1. run hook **`slot`**. if hook cancels with return value, get back to loop
+        2. if item added to inventory, get back to loop.
+        3. else card event is runned. run hook: **`card_event`**. if not canceled, run hook **`hp_change`**
+    * if player uses a item from inventory
+        1. run hook: **`item`**
+        3. else card event is runned. run hook: **`card_event`**. if not canceled, run hook **`hp_change`**
+    * if any of the two things above happens, card events are runned depending on card ttl values and slot _lived fields. if card event is runned, run hook: **`card_event`**. if not canceled run hook: **`hp_change`**
+    * if level completed
+        1. run hook: **`level_up`**
+        2. if all levels are completed, run hook: **`ending`**. exit from loop
+        3. if player saves progress, run hook **`s_save`**
+    * if player died, run hook: **`die`** and exit from loop
+10. game ends, run hook: **`game_end`**
+
+Or with this visualized graph:
+```mermaid
+flowchart TD
+    A[Oyun başlar, CLI, menü, pluginler] --> B[start]
+    B --> C{CLI'da save var mı?}
+    C -- Evet --> D[s_load] --> H[game_start]
+    C -- Hayır --> E{--skip-menu?}
+    E -- Evet --> H
+    E -- Hayır --> F{Plugin reload?}
+    F -- Evet --> G[reload] --> I{Continue'dan save?}
+    F -- Hayır --> I
+    I -- Evet --> J[s_load] --> H
+    I -- Hayır --> K[Yeni oyun]
+    K --> L[level_gen]
+    L --> M[draw]
+    M --> H
+
+    H --> N[before_refresh]
+    N --> O[UI refresh]
+    O --> P[after_refresh]
+    P --> Q[key]
+    Q --> R{Çıkış?}
+    R -- Evet --> S[game_quit] --> U[game_end]
+    R -- Hayır --> T{Slot seçildi?}
+    T -- Evet --> T1[slot]
+    T1 --> T2{Hook iptal etti?}
+    T2 -- Evet --> N
+    T2 -- Hayır --> T3{Item eklendi?}
+    T3 -- Evet --> N
+    T3 -- Hayır --> CE[card_event]
+    CE --> CE1{İptal?}
+    CE1 -- Hayır --> HP[hp_change] --> N
+    CE1 -- Evet --> N
+    T -- Hayır --> I1{Item kullanıldı?}
+    I1 -- Evet --> I2[item] --> CE
+    I1 -- Hayır --> CE2{Card event tetiklendi?}
+    CE2 -- Evet --> CE
+    CE2 -- Hayır --> L1{Seviye tamam?}
+    L1 -- Evet --> LU[level_up]
+    LU --> L2{Tüm seviyeler?}
+    L2 -- Evet --> EN[ending] --> U
+    L2 -- Hayır --> SV{Kaydedildi?}
+    SV -- Evet --> SS[s_save] --> N
+    SV -- Hayır --> N
+    L1 -- Hayır --> D1{Öldü?}
+    D1 -- Evet --> DI[die] --> U
+    D1 -- Hayır --> N
+```
+
 ### No return and no argument events
 
 These events does not take any argument and does not return a value.
